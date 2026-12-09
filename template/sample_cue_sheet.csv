@@ -1,0 +1,4 @@
+Filename,Character,Text,Notes,Min Time (s),Max Time (s)
+player_greeting_01.wav,Player,"Hey, good to see you!",Friendly tone,1,2.5
+npc_shopkeeper_hello.wav,Shopkeeper,"Welcome to my shop, traveler.",Warm and welcoming,,
+sfx_door_open.wav,,"(grunt while pushing open a heavy door)",Non-verbal SFX line,0.5,1.5

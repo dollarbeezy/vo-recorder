@@ -1,0 +1,82 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>VO Recorder</title>
+<link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <header class="topbar">
+    <h1>VO Recorder</h1>
+    <div class="topbar-controls">
+      <label class="file-btn">
+        Load Cue Sheet (CSV/XLSX)
+        <input type="file" id="sheetInput" accept=".csv,.xlsx,.xls" hidden />
+      </label>
+      <input type="text" id="projectLabel" placeholder="Project / batch label (e.g. Level1_VO)" />
+      <button id="downloadTemplateBtn" class="secondary-btn">Download Template</button>
+      <button id="exportZipBtn" disabled>Create ZIP File</button>
+      <button id="settingsToggleBtn" class="secondary-btn">⚙ GitHub Settings</button>
+      <button id="clearSessionBtn" class="secondary-btn">Clear Saved Session</button>
+    </div>
+  </header>
+
+  <div class="github-settings" id="githubSettings" hidden>
+    <p class="gh-hint">Exports auto-push to a GitHub repo you own. Use a private repo and a token scoped to Contents (read/write) on that repo only — this token is stored only in your browser (localStorage), never committed anywhere.</p>
+    <input type="text" id="ghOwner" placeholder="GitHub username" />
+    <input type="text" id="ghRepo" placeholder="Repo name (e.g. vo-recordings)" />
+    <input type="password" id="ghToken" placeholder="Personal access token" />
+    <button id="ghSaveBtn" class="secondary-btn">Save</button>
+    <span id="ghStatus" class="gh-status"></span>
+  </div>
+
+  <div class="resume-banner" id="resumeBanner" hidden>
+    <span id="resumeText"></span>
+    <button id="resumeBtn">Resume</button>
+    <button id="discardBtn" class="secondary-btn">Discard</button>
+  </div>
+
+  <main class="layout">
+    <aside class="cue-list" id="cueList">
+      <p class="empty-hint">Load a cue sheet to see your lines here.</p>
+    </aside>
+
+    <section class="booth">
+      <div class="booth-empty" id="boothEmpty">
+        <p>No cue selected.</p>
+        <p class="hint">Load a cue sheet, then click a line on the left to start recording.</p>
+      </div>
+
+      <div class="booth-active" id="boothActive" hidden>
+        <div class="cue-meta">
+          <span class="cue-filename" id="cueFilename"></span>
+          <span class="cue-status" id="cueStatus"></span>
+        </div>
+        <div class="cue-text" id="cueText"></div>
+        <div class="cue-notes" id="cueNotes"></div>
+        <div class="cue-target" id="cueTarget"></div>
+
+        <div class="transport">
+          <button id="recordBtn" class="record-btn">● Record</button>
+          <button id="stopBtn" disabled>■ Stop</button>
+          <button id="playBtn" disabled>▶ Play</button>
+          <button id="rerecordBtn" disabled>⟲ Re-record</button>
+        </div>
+        <div class="transport-status" id="transportStatus"></div>
+
+        <div class="nav">
+          <button id="prevBtn">← Previous</button>
+          <button id="nextBtn">Next →</button>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="statusbar" id="statusbar">Ready.</footer>
+
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>

@@ -1,0 +1,272 @@
+:root {
+  --bg: #1b1d23;
+  --panel: #24262e;
+  --panel-2: #2d2f3a;
+  --border: #3a3d4a;
+  --text: #e8e9ee;
+  --text-dim: #9699a8;
+  --accent: #4f8cff;
+  --accent-dim: #2f5aa8;
+  --rec: #e5484d;
+  --ok: #3bd16f;
+  --warn: #f5a623;
+  font-family: "Segoe UI", system-ui, sans-serif;
+}
+
+* { box-sizing: border-box; }
+
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--text);
+  height: 100vh;
+  display: flex;
+  flex-direction: column;
+}
+
+.topbar {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  padding: 12px 20px;
+  background: var(--panel);
+  border-bottom: 1px solid var(--border);
+  flex-wrap: wrap;
+}
+
+.topbar h1 {
+  font-size: 18px;
+  margin: 0;
+  margin-right: 8px;
+  white-space: nowrap;
+}
+
+.topbar-controls {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+#projectLabel {
+  background: var(--panel-2);
+  border: 1px solid var(--border);
+  color: var(--text);
+  padding: 8px 10px;
+  border-radius: 6px;
+  min-width: 220px;
+}
+
+button, .file-btn {
+  background: var(--accent);
+  color: white;
+  border: none;
+  padding: 8px 14px;
+  border-radius: 6px;
+  font-size: 14px;
+  cursor: pointer;
+}
+
+button:disabled {
+  background: var(--panel-2);
+  color: var(--text-dim);
+  cursor: not-allowed;
+}
+
+button.secondary-btn {
+  background: var(--panel-2);
+  border: 1px solid var(--border);
+}
+
+.layout {
+  flex: 1;
+  display: flex;
+  min-height: 0;
+}
+
+.cue-list {
+  width: 320px;
+  overflow-y: auto;
+  border-right: 1px solid var(--border);
+  background: var(--panel);
+}
+
+.empty-hint {
+  color: var(--text-dim);
+  padding: 20px;
+  font-size: 14px;
+}
+
+.cue-row {
+  padding: 10px 14px;
+  border-bottom: 1px solid var(--border);
+  cursor: pointer;
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  align-items: center;
+}
+
+.cue-row:hover { background: var(--panel-2); }
+.cue-row.active { background: var(--accent-dim); }
+
+.cue-row .cue-row-name {
+  font-size: 13px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.dot {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  flex-shrink: 0;
+  background: var(--text-dim);
+}
+.dot.recorded { background: var(--ok); }
+.dot.warn { background: var(--warn); }
+
+.booth {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 30px;
+}
+
+.booth-empty {
+  text-align: center;
+  color: var(--text-dim);
+}
+
+.booth-active {
+  width: 100%;
+  max-width: 700px;
+  background: var(--panel);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  padding: 30px;
+}
+
+.cue-meta {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  margin-bottom: 14px;
+}
+
+.cue-filename {
+  font-family: Consolas, monospace;
+  color: var(--accent);
+  font-size: 14px;
+}
+
+.cue-status {
+  font-size: 12px;
+  color: var(--text-dim);
+}
+
+.cue-text {
+  font-size: 22px;
+  line-height: 1.4;
+  margin-bottom: 10px;
+}
+
+.cue-notes {
+  font-size: 13px;
+  color: var(--text-dim);
+  margin-bottom: 6px;
+}
+
+.cue-target {
+  font-size: 13px;
+  color: var(--text-dim);
+  margin-bottom: 24px;
+}
+
+.cue-status.warn {
+  color: var(--warn);
+}
+
+.transport {
+  display: flex;
+  gap: 10px;
+  margin-bottom: 10px;
+}
+
+.record-btn {
+  background: var(--rec);
+}
+
+.transport-status {
+  min-height: 20px;
+  font-size: 13px;
+  color: var(--text-dim);
+  margin-bottom: 20px;
+}
+
+.nav {
+  display: flex;
+  justify-content: space-between;
+}
+
+.nav button {
+  background: var(--panel-2);
+  border: 1px solid var(--border);
+}
+
+.github-settings {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  padding: 12px 20px;
+  background: var(--panel-2);
+  border-bottom: 1px solid var(--border);
+}
+
+.gh-hint {
+  flex: 1 1 100%;
+  font-size: 12px;
+  color: var(--text-dim);
+  margin: 0 0 4px;
+}
+
+.github-settings input {
+  background: var(--panel);
+  border: 1px solid var(--border);
+  color: var(--text);
+  padding: 7px 10px;
+  border-radius: 6px;
+}
+
+#ghOwner, #ghRepo { width: 160px; }
+#ghToken { width: 220px; }
+
+.gh-status {
+  font-size: 12px;
+  color: var(--text-dim);
+}
+
+.resume-banner {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 20px;
+  background: var(--accent-dim);
+  border-bottom: 1px solid var(--border);
+  font-size: 13px;
+}
+
+.resume-banner button {
+  padding: 6px 12px;
+}
+
+.statusbar {
+  padding: 8px 20px;
+  background: var(--panel);
+  border-top: 1px solid var(--border);
+  font-size: 12px;
+  color: var(--text-dim);
+}
