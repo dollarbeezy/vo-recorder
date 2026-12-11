@@ -10,19 +10,20 @@
   <header class="topbar">
     <h1>VO Recorder</h1>
     <div class="topbar-controls">
-      <label class="file-btn">
+      <label class="file-btn owner-only">
         Load Cue Sheet (CSV/XLSX)
         <input type="file" id="sheetInput" accept=".csv,.xlsx,.xls" hidden />
       </label>
       <input type="text" id="projectLabel" placeholder="Project / batch label (e.g. Level1_VO)" />
-      <button id="downloadTemplateBtn" class="secondary-btn">Download Template</button>
+      <button id="downloadTemplateBtn" class="secondary-btn owner-only">Download Template</button>
       <button id="exportZipBtn" disabled>Create ZIP File</button>
-      <button id="settingsToggleBtn" class="secondary-btn">⚙ GitHub Settings</button>
-      <button id="clearSessionBtn" class="secondary-btn">Clear Saved Session</button>
+      <button id="settingsToggleBtn" class="secondary-btn owner-only">⚙ GitHub Settings</button>
+      <button id="generateLinkBtn" class="secondary-btn owner-only">Copy Actor Link</button>
+      <button id="clearSessionBtn" class="secondary-btn owner-only">Clear Saved Session</button>
     </div>
   </header>
 
-  <div class="github-settings" id="githubSettings" hidden>
+  <div class="github-settings owner-only" id="githubSettings" hidden>
     <p class="gh-hint">Exports auto-push to a GitHub repo you own. Use a private repo and a token scoped to Contents (read/write) on that repo only — this token is stored only in your browser (localStorage), never committed anywhere.</p>
     <input type="text" id="ghOwner" placeholder="GitHub username" />
     <input type="text" id="ghRepo" placeholder="Repo name (e.g. vo-recordings)" />
@@ -52,6 +53,8 @@
         <div class="cue-meta">
           <span class="cue-filename" id="cueFilename"></span>
           <span class="cue-status" id="cueStatus"></span>
+          <span class="sync-status" id="syncStatusEl"></span>
+          <button id="retrySyncBtn" class="secondary-btn" hidden>Retry Sync</button>
         </div>
         <div class="cue-text" id="cueText"></div>
         <div class="cue-notes" id="cueNotes"></div>

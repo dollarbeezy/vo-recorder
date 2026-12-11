@@ -117,6 +117,13 @@ button.secondary-btn {
   white-space: nowrap;
 }
 
+.cue-row-indicators {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-shrink: 0;
+}
+
 .dot {
   width: 10px;
   height: 10px;
@@ -216,6 +223,10 @@ button.secondary-btn {
   border: 1px solid var(--border);
 }
 
+.github-settings[hidden] {
+  display: none;
+}
+
 .github-settings {
   display: flex;
   flex-wrap: wrap;
@@ -247,6 +258,33 @@ button.secondary-btn {
 .gh-status {
   font-size: 12px;
   color: var(--text-dim);
+}
+
+body.actor-mode .owner-only {
+  display: none !important;
+}
+
+.sync-status {
+  font-size: 12px;
+  color: var(--text-dim);
+}
+
+.sync-badge {
+  font-size: 11px;
+  flex-shrink: 0;
+}
+
+.sync-badge.synced { color: var(--ok); }
+.sync-badge.syncing { color: var(--text-dim); }
+.sync-badge.error { color: var(--warn); }
+
+#retrySyncBtn {
+  padding: 4px 10px;
+  font-size: 12px;
+}
+
+.resume-banner[hidden] {
+  display: none;
 }
 
 .resume-banner {

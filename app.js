@@ -6,6 +6,7 @@ let mediaRecorder = null;
 let recordedChunks = [];
 let audioCtx = null;
 let playbackAudio = null;
+let actorMode = false;   // true when opened via a #actor= link (simplified, locked-down UI)
 
 // ---------- DOM refs ----------
 const sheetInput = document.getElementById("sheetInput");
@@ -40,6 +41,9 @@ const resumeBanner = document.getElementById("resumeBanner");
 const resumeText = document.getElementById("resumeText");
 const resumeBtn = document.getElementById("resumeBtn");
 const discardBtn = document.getElementById("discardBtn");
+const generateLinkBtn = document.getElementById("generateLinkBtn");
+const syncStatusEl = document.getElementById("syncStatusEl");
+const retrySyncBtn = document.getElementById("retrySyncBtn");
 
 function setStatus(msg) {
   statusbar.textContent = msg;
@@ -92,14 +96,30 @@ ghSaveBtn.addEventListener("click", () => {
   refreshGithubStatus();
 })();
 
-async function pushZipToGithub(zipBlob, filename) {
+async function pushFileToGithub(path, blob, message) {
   const settings = loadGithubSettings();
   if (!settings || !settings.owner || !settings.repo || !settings.token) {
     return { pushed: false, reason: "not configured" };
   }
-  const base64 = await blobToBase64(zipBlob);
-  const path = `exports/${filename}`;
+  const base64 = await blobToBase64(blob);
   const url = `https://api.github.com/repos/${settings.owner}/${settings.repo}/contents/${encodeURIComponent(path).replace(/%2F/g, "/")}`;
+
+  // If the file already exists, GitHub requires its current sha to update it (re-takes).
+  let sha;
+  try {
+    const getRes = await fetch(url, {
+      headers: { Authorization: `Bearer ${settings.token}`, Accept: "application/vnd.github+json" },
+    });
+    if (getRes.ok) {
+      const info = await getRes.json();
+      sha = info.sha;
+    }
+  } catch {
+    // treat as a new file
+  }
+
+  const body = { message, content: base64 };
+  if (sha) body.sha = sha;
 
   const res = await fetch(url, {
     method: "PUT",
@@ -107,10 +127,7 @@ async function pushZipToGithub(zipBlob, filename) {
       Authorization: `Bearer ${settings.token}`,
       Accept: "application/vnd.github+json",
     },
-    body: JSON.stringify({
-      message: `Add ${filename}`,
-      content: base64,
-    }),
+    body: JSON.stringify(body),
   });
 
   if (!res.ok) {
@@ -198,6 +215,7 @@ async function tryResumeSession() {
   const saved = await loadSessionFromDb();
   if (!saved || !saved.cues || !saved.cues.length) return;
   const recordedCount = saved.cues.filter((c) => c.status === "recorded").length;
+  if (recordedCount === 0) return; // nothing recorded yet — no point offering to "resume"
   resumeText.textContent = `Found a saved session ("${saved.projectLabel || "Untitled"}") with ${recordedCount} of ${saved.cues.length} line(s) recorded.`;
   resumeBanner.hidden = false;
 
@@ -206,6 +224,8 @@ async function tryResumeSession() {
       ...c,
       id: i,
       url: c.blob ? URL.createObjectURL(c.blob) : null,
+      // A sync interrupted by closing the tab is unconfirmed — treat it as failed so Retry shows up.
+      syncState: c.syncState === "syncing" ? "error" : c.syncState,
     }));
     projectLabel.value = saved.projectLabel || "";
     activeIndex = -1;
@@ -277,10 +297,7 @@ function loadCues(rows) {
     return;
   }
 
-  // revoke any previous object URLs
-  cues.forEach((c) => c.url && URL.revokeObjectURL(c.url));
-
-  cues = rows
+  const parsed = rows
     .filter((r) => String(r[filenameCol]).trim() !== "")
     .map((r, idx) => ({
       id: idx,
@@ -295,14 +312,121 @@ function loadCues(rows) {
       durationWarning: null,
       blob: null,
       url: null,
+      syncState: null,
     }));
 
+  setCues(parsed);
+}
+
+function setCues(parsed) {
+  // revoke any previous object URLs
+  cues.forEach((c) => c.url && URL.revokeObjectURL(c.url));
+  cues = parsed;
   activeIndex = -1;
   renderCueList();
   showEmptyBooth();
   updateExportButton();
   saveSessionToDb();
 }
+
+// ---------- Actor link (self-contained URL: cues + GitHub config, no setup needed) ----------
+function encodeActorLinkPayload(payload) {
+  const json = JSON.stringify(payload);
+  const bytes = new TextEncoder().encode(json);
+  let binary = "";
+  for (let i = 0; i < bytes.length; i++) binary += String.fromCharCode(bytes[i]);
+  return btoa(binary).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+}
+
+function decodeActorLinkPayload(str) {
+  const b64 = str.replace(/-/g, "+").replace(/_/g, "/");
+  const binary = atob(b64);
+  const bytes = new Uint8Array(binary.length);
+  for (let i = 0; i < binary.length; i++) bytes[i] = binary.charCodeAt(i);
+  return JSON.parse(new TextDecoder().decode(bytes));
+}
+
+function parseActorLink() {
+  const match = window.location.hash.match(/actor=([^&]+)/);
+  if (!match) return null;
+  try {
+    return decodeActorLinkPayload(decodeURIComponent(match[1]));
+  } catch (err) {
+    console.error("Failed to parse actor link", err);
+    return null;
+  }
+}
+
+function enterActorMode(data) {
+  actorMode = true;
+  document.body.classList.add("actor-mode");
+  exportZipBtn.textContent = "Submit My Lines";
+
+  if (data.gh && data.gh.owner && data.gh.repo && data.gh.token) {
+    saveGithubSettings(data.gh.owner, data.gh.repo, data.gh.token);
+    refreshGithubStatus();
+  }
+
+  projectLabel.value = data.label || "";
+  projectLabel.readOnly = true;
+
+  const parsed = (data.cues || []).map((o, idx) => ({
+    id: idx,
+    filename: sanitizeFilename(String(o.filename || `line_${idx + 1}`)),
+    text: o.text || "",
+    character: o.character || "",
+    notes: o.notes || "",
+    minSec: o.minSec ?? null,
+    maxSec: o.maxSec ?? null,
+    status: "pending",
+    duration: null,
+    durationWarning: null,
+    blob: null,
+    url: null,
+    syncState: null,
+  }));
+  setCues(parsed);
+
+  // Keep the token out of the visible URL / browser history going forward.
+  history.replaceState(null, "", window.location.pathname + window.location.search);
+  setStatus(`Loaded ${parsed.length} line(s)${data.label ? ` for ${data.label}` : ""}. Record each line, then Submit when you're done.`);
+}
+
+generateLinkBtn.addEventListener("click", () => {
+  if (!cues.length) {
+    setStatus("Load a cue sheet first, then generate the actor link.");
+    return;
+  }
+  const settings = loadGithubSettings();
+  if (!settings || !settings.owner || !settings.repo || !settings.token) {
+    setStatus("Set up GitHub settings first so the actor's link can auto-submit.");
+    return;
+  }
+  const payload = {
+    label: projectLabel.value.trim() || "VO_Export",
+    gh: settings,
+    cues: cues.map((c) => ({
+      filename: c.filename,
+      text: c.text,
+      character: c.character,
+      notes: c.notes,
+      minSec: c.minSec,
+      maxSec: c.maxSec,
+    })),
+  };
+  const encoded = encodeActorLinkPayload(payload);
+  const link = `${window.location.origin}${window.location.pathname}#actor=${encoded}`;
+
+  if (navigator.clipboard && navigator.clipboard.writeText) {
+    navigator.clipboard.writeText(link).then(
+      () => setStatus("Actor link copied to clipboard. This link is the only thing they need — treat it like a password."),
+      () => setStatus("Could not copy automatically — link is logged to the browser console (F12).")
+    );
+  } else {
+    setStatus("Clipboard unavailable — link is logged to the browser console (F12).");
+  }
+  console.log("Actor link:", link);
+});
 
 function parseSeconds(value) {
   const n = parseFloat(String(value).trim());
@@ -329,13 +453,24 @@ function renderCueList() {
     if (cue.status === "recorded") {
       dotClass = cue.durationWarning ? "warn" : "recorded";
     }
+    const syncBadge = syncBadgeHtml(cue.syncState);
     row.innerHTML = `
       <span class="cue-row-name">${cue.filename}</span>
-      <span class="dot ${dotClass}"></span>
+      <span class="cue-row-indicators">
+        <span class="dot ${dotClass}"></span>
+        ${syncBadge}
+      </span>
     `;
     row.addEventListener("click", () => selectCue(i));
     cueListEl.appendChild(row);
   });
+}
+
+function syncBadgeHtml(syncState) {
+  if (syncState === "syncing") return '<span class="sync-badge syncing" title="Syncing to GitHub...">…</span>';
+  if (syncState === "synced") return '<span class="sync-badge synced" title="Synced to GitHub">☁</span>';
+  if (syncState === "error") return '<span class="sync-badge error" title="Sync failed">⚠</span>';
+  return "";
 }
 
 function updateExportButton() {
@@ -360,6 +495,7 @@ function selectCue(i) {
   cueNotesEl.textContent = [cue.character, cue.notes].filter(Boolean).join(" — ");
   cueTargetEl.textContent = formatTargetRange(cue);
   renderCueStatus(cue);
+  renderSyncStatus(cue);
 
   recordBtn.disabled = false;
   stopBtn.disabled = true;
@@ -404,6 +540,53 @@ function renderCueStatus(cue) {
     cueStatusEl.textContent = `Recorded${durText}`;
     cueStatusEl.classList.remove("warn");
   }
+}
+
+function renderSyncStatus(cue) {
+  if (!actorMode || cue.status !== "recorded") {
+    syncStatusEl.textContent = "";
+    retrySyncBtn.hidden = true;
+    return;
+  }
+  if (cue.syncState === "syncing") {
+    syncStatusEl.textContent = "Syncing...";
+    retrySyncBtn.hidden = true;
+  } else if (cue.syncState === "synced") {
+    syncStatusEl.textContent = "☁ Synced";
+    retrySyncBtn.hidden = true;
+  } else if (cue.syncState === "error") {
+    syncStatusEl.textContent = "⚠ Sync failed";
+    retrySyncBtn.hidden = false;
+  } else {
+    syncStatusEl.textContent = "";
+    retrySyncBtn.hidden = true;
+  }
+}
+
+retrySyncBtn.addEventListener("click", () => {
+  if (activeIndex >= 0) syncCueToGithub(cues[activeIndex]);
+});
+
+async function syncCueToGithub(cue) {
+  if (!cue.blob) return;
+  const settings = loadGithubSettings();
+  if (!settings || !settings.owner || !settings.repo || !settings.token) return;
+
+  cue.syncState = "syncing";
+  renderCueList();
+  if (cues[activeIndex] === cue) renderSyncStatus(cue);
+
+  try {
+    const label = sanitizeFolderName(projectLabel.value.trim() || "VO_Export");
+    await pushFileToGithub(`exports/${label}/${cue.filename}`, cue.blob, `Record ${cue.filename}`);
+    cue.syncState = "synced";
+  } catch (err) {
+    console.error(err);
+    cue.syncState = "error";
+  }
+  renderCueList();
+  if (cues[activeIndex] === cue) renderSyncStatus(cue);
+  saveSessionToDb();
 }
 
 prevBtn.addEventListener("click", () => {
@@ -485,8 +668,10 @@ async function onRecordingStopped() {
     cue.status = "recorded";
     cue.duration = duration;
     cue.durationWarning = checkDurationWarning(cue);
+    cue.syncState = null;
 
     renderCueStatus(cue);
+    renderSyncStatus(cue);
     playBtn.disabled = false;
     rerecordBtn.disabled = false;
     recordBtn.disabled = false;
@@ -496,6 +681,7 @@ async function onRecordingStopped() {
     renderCueList();
     updateExportButton();
     saveSessionToDb();
+    if (actorMode) syncCueToGithub(cue);
   } catch (err) {
     console.error(err);
     transportStatus.textContent = "Failed to process recording: " + err.message;
@@ -599,8 +785,13 @@ exportZipBtn.addEventListener("click", async () => {
   const recordedCues = cues.filter((c) => c.status === "recorded");
   if (!recordedCues.length) return;
 
+  if (actorMode && recordedCues.length < cues.length) {
+    const missing = cues.length - recordedCues.length;
+    if (!confirm(`${missing} line(s) aren't recorded yet. Submit anyway?`)) return;
+  }
+
   const label = sanitizeFolderName(projectLabel.value.trim() || "VO_Export");
-  setStatus("Building ZIP...");
+  setStatus(actorMode ? "Submitting..." : "Building ZIP...");
   exportZipBtn.disabled = true;
 
   try {
@@ -611,23 +802,29 @@ exportZipBtn.addEventListener("click", async () => {
     }
     const content = await zip.generateAsync({ type: "blob" });
     const zipFilename = `${label}-${Date.now()}.zip`;
-    triggerDownload(content, `${label}.zip`);
+    if (!actorMode) triggerDownload(content, `${label}.zip`);
     const warnCount = recordedCues.filter((c) => c.durationWarning).length;
     const warnNote = warnCount ? ` (${warnCount} outside target length — check before submitting)` : "";
 
     let githubNote = "";
     try {
-      const result = await pushZipToGithub(content, zipFilename);
+      const result = await pushFileToGithub(`exports/${zipFilename}`, content, `Add ${zipFilename}`);
       githubNote = result.pushed ? " · pushed to GitHub" : "";
+      if (actorMode && result.pushed) {
+        const summary = `Submitted ${recordedCues.length} of ${cues.length} line(s) at ${new Date().toLocaleString()}.`;
+        await pushFileToGithub(`exports/${label}/_SUBMITTED.txt`, new Blob([summary], { type: "text/plain" }), "Mark submission complete");
+      }
     } catch (ghErr) {
       console.error(ghErr);
       githubNote = " · GitHub push failed (see console)";
     }
 
-    setStatus(`Exported ${recordedCues.length} file(s) to ${label}.zip${warnNote}${githubNote}`);
+    setStatus(actorMode
+      ? `Submitted ${recordedCues.length} of ${cues.length} line(s).${warnNote}${githubNote || " — submission failed, please let the project owner know"}`
+      : `Exported ${recordedCues.length} file(s) to ${label}.zip${warnNote}${githubNote}`);
   } catch (err) {
     console.error(err);
-    setStatus("ZIP export failed: " + err.message);
+    setStatus((actorMode ? "Submit failed: " : "ZIP export failed: ") + err.message);
   } finally {
     updateExportButton();
   }
@@ -659,4 +856,6 @@ window.addEventListener("beforeunload", (e) => {
 window.addEventListener("unload", releaseMicrophone);
 
 // ---------- Startup ----------
+const actorLinkData = parseActorLink();
+if (actorLinkData) enterActorMode(actorLinkData);
 tryResumeSession();
